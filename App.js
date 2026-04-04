@@ -1,113 +1,106 @@
-// Mengimpor komponen utama dari React Native
-import { 
-  View, Text, StyleSheet, ScrollView, ImageBackground, TextInput, } from "react-native";
-// SafeAreaView digunakan agar konten tidak tertutup oleh status bar
+import { View, Text, StyleSheet, ScrollView, TextInput,} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-// Mengimpor warna dan font custom
-import { colors, fontType } from "./assets/theme";
-// Hook untuk load font sebelum UI ditampilkan
+import { useState } from "react";
 import { useFonts } from "expo-font";
-// Mengimpor icon
-import { Search, Heart } from "lucide-react-native";
-
-// Komponen utama
+import { Search } from "lucide-react-native";
+import { colors, fontType } from "./assets/theme";
+import { categories } from "./src/data/categories";
+import { artList } from "./src/data/art";
+import ItemCategory from "./src/component/ItemCategory";
+import ItemHorizontal from "./src/component/ItemHorizontal";
+import ItemVertical from "./src/component/ItemVertical";
 export default function App() {
-  // Menggunakan hook useFonts untuk memuat font custom
   const [loaded] = useFonts(fontType);
-  // Jika font belum siap, maka tidak menampilkan apapun
+  const [search, setSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState(null);
   if (!loaded) return null;
-  // Return UI aplikasi
+  const featuredData = artList;
+  const filteredData = artList.filter((item) => {
+    const matchCategory =
+      selectedCategory && selectedCategory !== "Semua"
+        ? item.category === selectedCategory
+        : true;
+    const matchSearch = item.title
+      .toLowerCase()
+      .includes(search.toLowerCase());
+    return matchCategory && matchSearch;
+  });
   return (
-    // SafeAreaView agar UI aman dari notch/status bar
     <SafeAreaView style={styles.container}>
-
-      // ScrollView utama agar semua konten bisa discroll
       <ScrollView>
-
-        // Menampilkan judul aplikasi
         <View style={styles.header}>
           <Text style={styles.title}>SeniPedia Indonesia</Text>
           <Text style={styles.subtitle}>Jelajahi Seni Nusantara</Text>
         </View>
-
-        // Input pencarian
         <View style={styles.searchBox}>
-          
-          // Icon search
           <Search size={18} color={colors.grey} />
-
-          // Input untuk mengetik pencarian
-          <TextInput placeholder="Cari seni..." style={styles.input} />
+          <TextInput
+            placeholder="Cari seni..."
+            style={styles.input}
+            value={search}
+            onChangeText={setSearch}
+          />
         </View>
-
-        // Menampilkan konten utama
-        <View style={styles.featured}>
-          <ImageBackground
-            style={styles.featuredImage}
-            imageStyle={{ borderRadius: 15 }}
-            source={{
-              uri: "https://visitpare.com/wp-content/uploads/2022/12/Tari-Saman-768x403.jpg",
-            }}
-          >
-
-            // Overlay untuk teks dan icon
-            <View style={styles.overlay}>
-              <Text style={styles.featuredTitle}>Tari Saman</Text>
-
-              // Icon favorit
-              <Heart color="white" />
-            </View>
-          </ImageBackground>
+        <View style={styles.featuredContainer}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {featuredData.map((item) => (
+              <ItemHorizontal key={item.id} item={item} />
+            ))}
+          </ScrollView>
         </View>
-
-        // List kategori seni
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-
-          // Mapping array menjadi komponen
-          {["Tari", "Musik", "Lukisan", "Batik", "Wayang"].map((item, i) => (
-            <View key={i} style={styles.category}>
-              <Text style={styles.categoryText}>{item}</Text>
-            </View>
+          {categories.map((item) => (
+            <ItemCategory
+              key={item.id}
+              item={item}
+              selected={selectedCategory}
+              onPress={() => setSelectedCategory(item.name)}
+            />
           ))}
-
         </ScrollView>
-
-        // Daftar konten seni
         <View style={styles.list}>
-
-          // CARD 1
-          <View style={styles.card}>
-            <ImageBackground
-              style={styles.cardImage}
-              imageStyle={{ borderRadius: 12 }}
-              source={{
-                uri: "https://2.bp.blogspot.com/-ArJMndyixiQ/Upg-tjoy00I/AAAAAAAAAFk/LBJIA4U9Yr8/s1600/udjo8.jpg",
-              }}
-            >
-              <View style={styles.cardOverlay}>
-                <Text style={styles.cardTitle}>Angklung</Text>
-              </View>
-            </ImageBackground>
-          </View>
-
-          // CARD 2
-          <View style={styles.card}>
-            <ImageBackground
-              style={styles.cardImage}
-              imageStyle={{ borderRadius: 12 }}
-              source={{
-                uri: "https://www.lines.id/wp-content/uploads/2022/10/Motif-Batik.jpg",
-              }}
-            >
-              <View style={styles.cardOverlay}>
-                <Text style={styles.cardTitle}>Batik Nusantara</Text>
-              </View>
-            </ImageBackground>
-          </View>
-
+          {filteredData.map((item) => (
+            <ItemVertical key={item.id} item={item} />
+          ))}
         </View>
-
       </ScrollView>
     </SafeAreaView>
   );
 }
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+    featuredContainer: {
+  paddingVertical: 20,
+  },
+    header: {
+    padding: 20,
+  },
+  title: {
+    fontSize: 24,
+    fontFamily: "Serif-Bold",
+    color: colors.primary,
+  },
+  subtitle: {
+    color: colors.grey,
+  },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.white,
+    marginHorizontal: 20,
+    padding: 10,
+    borderRadius: 10,
+    gap: 10,
+    elevation: 3,
+  },
+  input: {
+    flex: 1,
+  },
+  list: {
+    padding: 20,
+    gap: 15,
+  },
+});
