@@ -1,3 +1,4 @@
+// Data categories digunakan untuk menyimpan daftar kategori seni
 export const categories = [
   { id: 1, name: "Semua" },
   { id: 2, name: "Tari" },

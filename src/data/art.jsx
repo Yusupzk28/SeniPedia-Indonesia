@@ -1,3 +1,4 @@
+// Data artList digunakan untuk menyimpan daftar seni
 export const artList = [
   {
     id: 1,
