@@ -1,57 +1,47 @@
-// Import komponen dasar dari React Native
+// Import komponen React Native
 import { View, Text, StyleSheet, ScrollView } from "react-native";
-// Import SafeAreaView agar tampilan tidak tertutup notch / status bar
+// Import SafeAreaView
 import { SafeAreaView } from "react-native-safe-area-context";
-// Import data artList sebagai sumber data
+// Import data
 import { artList } from "../data/art";
-// Import komponen CardItem untuk menampilkan item favorit
+// Import component
 import CardItem from "../component/CardItem";
-// Import warna dari file theme
+// Import warna
 import { colors } from "../../assets/theme";
-// Komponen Favorite (tidak menerima props)
+// Komponen Favorite
 const Favorite = () => {
-  // Mengambil sebagian data
-  const favoriteData = artList.slice(0, 4);
+  // Contoh data favorit (sementara)
+  const favoriteData = artList.slice(0, 3);
   return (
-    // Container utama agar aman dari area layar
+    // Container utama
     <SafeAreaView style={styles.container}>
-      {/* Judul halaman */}
+      {/* Judul */}
       <Text style={styles.title}>Favorit Kamu</Text>
-      {/* ScrollView agar daftar bisa di-scroll */}
+      {/* List */}
       <ScrollView contentContainerStyle={styles.list}>
-        {/* Melakukan perulangan data favorit */}
         {favoriteData.map((item) => (
-          // Menampilkan setiap item menggunakan komponen CardItem
-          <CardItem 
-            // key unik untuk setiap item
-            key={item.id} 
-            // mengirim data item ke CardItem
-            item={item}   
-          />
+          <CardItem key={item.id} item={item} />
         ))}
       </ScrollView>
     </SafeAreaView>
   );
 };
-// Export komponen agar bisa digunakan di file lain
+// Export komponen
 export default Favorite;
-// Membuat StyleSheet untuk styling komponen
+// Style
 const styles = StyleSheet.create({
-  // Container utama
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
+  container: { 
+    flex: 1, backgroundColor: 
+    colors.background 
   },
-  // Style untuk judul
   title: {
-    fontSize: 22, 
+    fontSize: 22,
     fontFamily: "Serif-Bold",
-    color: colors.primary, 
+    color: colors.primary,
     padding: 20,
   },
-  // Container list
   list: {
-    paddingHorizontal: 20, 
-    gap: 15, 
+    paddingHorizontal: 20,
+    gap: 15,
   },
 });

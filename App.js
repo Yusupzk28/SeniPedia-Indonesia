@@ -1,15 +1,23 @@
-// Import komponen Detail dari folder screens
-import Detail from "./src/screens/Detail";
-// Import fontType dari file theme untuk custom font
+// Import NavigationContainer sebagai root navigasi aplikasi
+import { NavigationContainer } from "@react-navigation/native";
+// Import Router yang berisi semua pengaturan navigasi
+import Router from "./src/navigation/Router";
+// Import font dari theme
 import { fontType } from "./assets/theme";
-// Import hook useFonts dari expo-font untuk memuat font
+// Import hook untuk load font
 import { useFonts } from "expo-font";
-// Komponen utama App
+// Komponen utama aplikasi
 export default function App() {
-  // Menggunakan useFonts untuk load font custom
+  // Menggunakan hook useFonts untuk load font
   const [loaded] = useFonts(fontType);
-  // Jika font belum selesai dimuat, maka tidak menampilkan apapun
+  // Jika font belum selesai load, tidak render apapun
   if (!loaded) return null;
-  // Menampilkan komponen Detail
-  return <Detail id={10} />;
+  // Return tampilan utama aplikasi
+  return (
+    // NavigationContainer sebagai pembungkus navigasi
+    <NavigationContainer>
+      {/* Router berisi semua screen */}
+      <Router />
+    </NavigationContainer>
+  );
 }

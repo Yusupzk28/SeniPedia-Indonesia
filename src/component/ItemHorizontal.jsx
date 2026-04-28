@@ -36,7 +36,7 @@ const styles = StyleSheet.create({
   // Container utama item horizontal
   container: {
     marginRight: 15,
-    marginVertical: 5,
+    marginVertical: 15,
   },
   // Style untuk ImageBackground
   image: {

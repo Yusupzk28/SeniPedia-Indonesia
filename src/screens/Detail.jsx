@@ -1,16 +1,14 @@
-// Import komponen UI dasar dari React Native
-import { View, Text, StyleSheet, ImageBackground, ScrollView } from "react-native";
-// Import SafeAreaView agar tampilan tidak tertutup notch / status bar
+// Import komponen UI dari React Native
+import {  View, Text, StyleSheet, ImageBackground, ScrollView, } from "react-native";
+// Import SafeAreaView agar tidak tertutup notch / status bar
 import { SafeAreaView } from "react-native-safe-area-context";
-// Import warna dari file theme
+// Import warna dari theme
 import { colors } from "../../assets/theme";
-// Import data artList sebagai sumber data
-import { artList } from "../data/art";
-// Komponen Detail menerima props berupa id
-const Detail = ({ id }) => {
-  // Mengambil 1 data dari artList berdasarkan id menggunakan method find()
-  const item = artList.find((data) => data.id === id);
-  // Validasi jika data tidak ditemukan
+// Komponen Detail menerima parameter route dari navigation
+const Detail = ({ route }) => {
+  // Mengambil data item yang dikirim dari Home melalui navigation
+  const { item } = route.params;
+  // Validasi jika item tidak ada (menghindari error)
   if (!item) {
     return (
       // SafeAreaView sebagai container utama
@@ -21,125 +19,114 @@ const Detail = ({ id }) => {
     );
   }
   return (
-    // Container utama agar aman dari area layar
+    // Container utama agar aman dari notch
     <SafeAreaView style={styles.container}>
       {/* ScrollView agar konten bisa di-scroll */}
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* ImageBackground digunakan untuk menampilkan gambar sebagai background */}
-        <ImageBackground 
-          // Mengambil gambar dari URL item.image
-          source={{ uri: item.image }} 
+        {/* ImageBackground untuk menampilkan gambar utama */}
+        <ImageBackground
+          // Mengambil gambar dari URL
+          source={{ uri: item.image }}
           // Menggunakan style image
           style={styles.image}
         >
-          {/* Overlay untuk memberikan efek gelap di atas gambar */}
+          {/* Overlay untuk efek gelap */}
           <View style={styles.overlay}>
-            {/* Menampilkan judul seni */}
+            {/* Menampilkan judul */}
             <Text style={styles.title}>{item.title}</Text>
           </View>
         </ImageBackground>
-        {/* Container untuk isi konten */}
+        {/* Container isi konten */}
         <View style={styles.content}>
-          {/* Menampilkan kategori seni */}
+          {/* Menampilkan kategori */}
           <Text style={styles.category}>
             Kategori: {item.category}
           </Text>
-          {/* Iformasi */}
+          {/* Box informasi */}
           <View style={styles.infoBox}>
-            {/* Label asal daerah */}
+            {/* Label */}
             <Text style={styles.label}>Asal Daerah</Text>
-            {/* Menampilkan asal daerah */}
-            <Text style={styles.value}>{item.origin}</Text>
+            {/* Value */}
+            <Text style={styles.value}>
+              {item.origin || "Tidak diketahui"}
+            </Text>
           </View>
-          {/* Deskripsi */}
+          {/* Section Deskripsi */}
           <Text style={styles.sectionTitle}>Deskripsi</Text>
-          {/* Menampilkan deskripsi dari data */}
+          {/* Isi deskripsi */}
           <Text style={styles.desc}>
-            {item.desc}
+            {item.desc || "Belum ada deskripsi"}
           </Text>
-          {/* Asal-Usul */}
+          {/* Section Asal Usul */}
           <Text style={styles.sectionTitle}>Asal Usul</Text>
-          {/* Menampilkan Asal-Usul dari data */}
+          {/* Isi asal usul */}
           <Text style={styles.desc}>
-            {item.asalUsul}
+            {item.asalUsul || "Belum ada informasi"}
           </Text>
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 };
-// Export komponen agar bisa digunakan di file lain
+// Export komponen 
 export default Detail;
-// Membuat StyleSheet untuk styling komponen
+// Style
 const styles = StyleSheet.create({
-  // Container utama
   container: {
-    flex: 1, 
-    backgroundColor: colors.background,
+    flex: 1,                         
+    backgroundColor: colors.background, 
   },
-  // Style untuk gambar utama
   image: {
-    height: 250, 
-    justifyContent: "flex-end",
+    height: 250,        
+    justifyContent: "flex-end",     
   },
-  // Overlay untuk efek gelap pada gambar
   overlay: {
     backgroundColor: "rgba(0,0,0,0.4)", 
-    padding: 15, 
+    padding: 15,                         
   },
-  // Style untuk judul
   title: {
-    color: colors.white, 
-    fontSize: 22, 
-    fontFamily: "Serif-Bold", 
+    color: colors.white,            
+    fontSize: 22,                 
+    fontFamily: "Serif-Bold",       
   },
-  // Container konten
   content: {
-    padding: 20, 
-    gap: 12, 
+    padding: 20,                    
+    gap: 12,                       
   },
-  // Style kategori
   category: {
-    fontWeight: "bold", 
-    color: colors.primary, 
+    fontWeight: "bold",            
+    color: colors.primary,         
   },
-  // Box informasi
   infoBox: {
     backgroundColor: colors.white, 
-    padding: 15, 
-    borderRadius: 10, 
-    marginTop: 10, 
-    gap: 5, 
-    elevation: 2, 
+    padding: 15,                   
+    borderRadius: 10,          
+    marginTop: 10,          
+    gap: 5,                  
+    elevation: 2,                
   },
-  // Label kecil (judul info)
   label: {
-    fontSize: 12,  
-    color: colors.grey, 
+    fontSize: 12,              
+    color: colors.grey,         
   },
-  // Value (isi info)
   value: {
-    fontSize: 14,  
-    fontWeight: "bold",  
-    marginBottom: 5, 
+    fontSize: 14,               
+    fontWeight: "bold",          
   },
-  // Judul section
   sectionTitle: {
-    marginTop: 15, 
-    fontSize: 16, 
-    fontWeight: "bold", 
-    color: colors.primary, 
+    marginTop: 15,               
+    fontSize: 16,                
+    fontWeight: "bold",         
+    color: colors.primary,      
   },
-  // Style deskripsi
   desc: {
-    color: colors.black, 
-    lineHeight: 22, 
-    textAlign: "justify", 
+    color: colors.black,         
+    lineHeight: 22,            
+    textAlign: "justify",       
   },
-  // Style untuk pesan error
   errorText: {
-    textAlign: "center",
-    marginTop: 20, 
-    color: "red", 
+    textAlign: "center",         
+    marginTop: 20,               
+    color: "red",               
   },
 });
