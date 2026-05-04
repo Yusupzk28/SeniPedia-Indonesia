@@ -1,62 +1,55 @@
-// Mengimpor komponen dari React Native
-import { View, Text, ImageBackground, StyleSheet } from "react-native";
-// Mengimpor icon Heart dari library lucide-react-native
+// Import React
+import React from "react";
+// Import komponen React Native + Animated
+import { Text, ImageBackground, StyleSheet, Animated, View, } from "react-native";
+// Import icon heart
 import { Heart } from "lucide-react-native";
-// Mengimpor warna dari theme
+// Import warna
 import { colors } from "../../assets/theme";
-// Komponen ItemHorizontal untuk menampilkan item featured dalam bentuk horizontal
-const ItemHorizontal = ({ item }) => {
+// Komponen ItemHorizontal
+const ItemHorizontal = ({ item, style }) => {
   return (
-    // Container utama item
-    <View style={styles.container}>
-      {/*Untuk menampilkan gambar sebagai background*/}
+    // Animated container biar bisa diberi animasi
+    <Animated.View style={[styles.container, style]}>
+      {/* Gambar background */}
       <ImageBackground
-        // ukuran container gambar
-        style={styles.image} 
-        // style khusus gambar
-        imageStyle={styles.imageRadius}
-        // mengambil gambar dari internet
-        source={{ uri: item.image }} 
+        source={{ uri: item.image }}
+        style={styles.image}
+        imageStyle={styles.radius}
       >
-        {/*Untuk menempatkan teks dan icon di atas gambar*/}
+        {/* Overlay isi */}
         <View style={styles.overlay}>
-          {/*Untuk menampilkan judul item*/}
+          {/* Judul */}
           <Text style={styles.title}>{item.title}</Text>
-          {/*Digunakan sebagai simbol favorit*/}
+          {/* Icon favorit */}
           <Heart color="white" />
         </View>
       </ImageBackground>
-    </View>
+    </Animated.View>
   );
 };
-// Export komponen agar bisa digunakan di file lain
+// Export komponen
 export default ItemHorizontal;
-// StyleSheet untuk styling komponen
+// Style
 const styles = StyleSheet.create({
-  // Container utama item horizontal
   container: {
-    marginRight: 15,
-    marginVertical: 15,
+    marginVertical: 20,
   },
-  // Style untuk ImageBackground
   image: {
-    height: 180,
-    width: 300,
+    width: 250,
+    height: 170,
   },
-  // Style khusus gambar
-  imageRadius: {
-    borderRadius: 15,
+  radius: {
+    borderRadius: 12,
   },
-  // Overlay untuk teks dan icon di atas gambar
   overlay: {
     flex: 1,
     justifyContent: "space-between",
-    padding: 15,
+    padding: 10,
   },
-  // Style untuk judul
   title: {
     color: colors.white,
-    fontSize: 18,
+    fontSize: 16,
     fontFamily: "Serif-Bold",
   },
 });
