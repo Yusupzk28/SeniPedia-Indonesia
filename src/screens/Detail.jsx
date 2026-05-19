@@ -1,132 +1,214 @@
-// Import komponen UI dari React Native
-import {  View, Text, StyleSheet, ImageBackground, ScrollView, } from "react-native";
-// Import SafeAreaView agar tidak tertutup notch / status bar
+// Import library dari react
+import React, { useEffect, useState } from "react";
+// Import komponen dasar React Native
+import { View, Text, StyleSheet, ImageBackground, ScrollView, } from "react-native";
+// Import utilitas layar aman
 import { SafeAreaView } from "react-native-safe-area-context";
-// Import warna dari theme
+// Import object warna
 import { colors } from "../../assets/theme";
-// Komponen Detail menerima parameter route dari navigation
+// Import file API untuk request
+import api from "../services/api";
+// Komponen Detail menerima props route karena dibuka lewat navigasi
 const Detail = ({ route }) => {
-  // Mengambil data item yang dikirim dari Home melalui navigation
-  const { item } = route.params;
-  // Validasi jika item tidak ada (menghindari error)
+  // Destructuring (mengeluarkan) artId dari parameter (params) yang dilempar dari layar sebelumnya
+  const { artId } = route.params;
+  // State "item" untuk menampung satu objek detail kesenian, nilai awalnya null
+  const [item, setItem] = useState(null);
+  // Fungsi async khusus request ke API berdasarkan artId
+  const getArtDetail = async () => {
+    // Coba mengeksekusi fetch
+    try {
+      // Memanggil method GET dengan ID spesifik
+      const response = await api.get(`/art/${artId}`);
+      // Simpan datanya ke dalam state
+      setItem(response.data);
+    // Jika request gagal
+    } catch (error) {
+      // Tulis di console
+      console.log(error);
+    }
+  };
+  // Efek berjalan sekali saat layar dibuka
+  useEffect(() => {
+    // Menjalankan proses request detail
+    getArtDetail();
+  }, []);
+  // Jika data state item masih null (sedang di-load atau gagal)
   if (!item) {
+    // Mereturn tampilan khusus loading text
     return (
-      // SafeAreaView sebagai container utama
+      // Area aman dari poni
       <SafeAreaView style={styles.container}>
-        {/* Menampilkan pesan error */}
-        <Text style={styles.errorText}>Data tidak ditemukan</Text>
+        {/* Teks pemberitahuan loading */}
+        <Text style={styles.errorText}>
+          Loading...
+        </Text>
       </SafeAreaView>
     );
   }
+  // Mereturn UI lengkap apabila data berhasil didapat
   return (
-    // Container utama agar aman dari notch
+    // Membungkus layar pada safe area
     <SafeAreaView style={styles.container}>
-      {/* ScrollView agar konten bisa di-scroll */}
+      {/* Mengizinkan konten untuk bisa di scroll secara vertikal */}
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* ImageBackground untuk menampilkan gambar utama */}
+        {/* Komponen gambar yang dapat digunakan sebagai background untuk komponen lain */}
         <ImageBackground
-          // Mengambil gambar dari URL
+          // Image bersumber dari properti image data object
           source={{ uri: item.image }}
-          // Menggunakan style image
+          // Menyetel tinggi gambar latar
           style={styles.image}
         >
-          {/* Overlay untuk efek gelap */}
+          {/* Overlay hitam transparan di atas gambar untuk mempertajam teks */}
           <View style={styles.overlay}>
-            {/* Menampilkan judul */}
-            <Text style={styles.title}>{item.title}</Text>
+            {/* Judul kesenian yang muncul di atas gambar */}
+            <Text style={styles.title}>
+              {item.title}
+            </Text>
           </View>
         </ImageBackground>
-        {/* Container isi konten */}
+        {/* Kontainer untuk informasi deskripsi dsb */}
         <View style={styles.content}>
-          {/* Menampilkan kategori */}
+          {/* Label kategori data */}
           <Text style={styles.category}>
             Kategori: {item.category}
           </Text>
-          {/* Box informasi */}
+          {/* Box penampung informasi asal daerah */}
           <View style={styles.infoBox}>
-            {/* Label */}
-            <Text style={styles.label}>Asal Daerah</Text>
-            {/* Value */}
+            {/* Teks penanda label daerah */}
+            <Text style={styles.label}>
+              Asal Daerah
+            </Text>
+            {/* Isi/nilai dari asal daerah */}
             <Text style={styles.value}>
-              {item.origin || "Tidak diketahui"}
+              {item.origin}
             </Text>
           </View>
-          {/* Section Deskripsi */}
-          <Text style={styles.sectionTitle}>Deskripsi</Text>
-          {/* Isi deskripsi */}
-          <Text style={styles.desc}>
-            {item.desc || "Belum ada deskripsi"}
+          {/* Judul seksi bagian deskripsi */}
+          <Text style={styles.sectionTitle}>
+            Deskripsi
           </Text>
-          {/* Section Asal Usul */}
-          <Text style={styles.sectionTitle}>Asal Usul</Text>
-          {/* Isi asal usul */}
+          {/* Menampilkan teks panjang paragraf deskripsi */}
           <Text style={styles.desc}>
-            {item.asalUsul || "Belum ada informasi"}
+            {item.desc}
+          </Text>
+          {/* Judul seksi bagian sejarah / asal-usul */}
+          <Text style={styles.sectionTitle}>
+            Asal Usul
+          </Text>
+          {/* Menampilkan teks panjang asal-usul seni */}
+          <Text style={styles.desc}>
+            {item.asalUsul}
           </Text>
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 };
-// Export komponen 
+// Export Detail
 export default Detail;
-// Style
+// Style aplikasi detail
 const styles = StyleSheet.create({
+  // Container terluar
   container: {
-    flex: 1,                         
-    backgroundColor: colors.background, 
+    // Memenuhi ruang tersisa
+    flex: 1,
+    // Warna background app
+    backgroundColor: colors.background,
   },
+  // Gambar latar utama
   image: {
-    height: 250,        
-    justifyContent: "flex-end",     
+    // Tinggi absolut 250px
+    height: 250,
+    // Meletakkan elemen/children (teks judul) di bagian paling bawah container gambar
+    justifyContent: "flex-end",
   },
+  // Filter overlay
   overlay: {
-    backgroundColor: "rgba(0,0,0,0.4)", 
-    padding: 15,                         
+    // Hitam dengan opacity transparansi 40%
+    backgroundColor: "rgba(0,0,0,0.4)",
+    // Padding ruang dalam
+    padding: 15,
   },
+  // Judul overlay gambar
   title: {
-    color: colors.white,            
-    fontSize: 22,                 
-    fontFamily: "Serif-Bold",       
+    // Warna teks putih
+    color: colors.white,
+    // Ukuran lebih besar
+    fontSize: 22,
+    // Jenis font
+    fontFamily: "Serif-Bold",
   },
+  // Box utama penampung teks detail
   content: {
-    padding: 20,                    
-    gap: 12,                       
+    // Ruang di sekeliling konten padding 20
+    padding: 20,
+    // Gap/spasi antar elemen
+    gap: 12,
   },
+  // Style untuk teks kategori
   category: {
-    fontWeight: "bold",            
-    color: colors.primary,         
+    // Font dicetak tebal
+    fontWeight: "bold",
+    // Warna tema primer
+    color: colors.primary,
   },
+  // Kotak asal daerah
   infoBox: {
-    backgroundColor: colors.white, 
-    padding: 15,                   
-    borderRadius: 10,          
-    marginTop: 10,          
-    gap: 5,                  
-    elevation: 2,                
+    // Background putih solid
+    backgroundColor: colors.white,
+    // Padding di dalamnya
+    padding: 15,
+    // Sudut tumpul box
+    borderRadius: 10,
+    // Jarak menjauh ke atas sedikit
+    marginTop: 10,
+    // Jarak tipis antar isi label dan value
+    gap: 5,
+    // Shadow di platform android
+    elevation: 2,
   },
+  // Label teks kecil abu-abu
   label: {
-    fontSize: 12,              
-    color: colors.grey,         
+    // Font kecil 12
+    fontSize: 12,
+    // Warna abu
+    color: colors.grey,
   },
+  // Nilai text (nama daerahnya)
   value: {
-    fontSize: 14,               
-    fontWeight: "bold",          
+    // Font sedang 14
+    fontSize: 14,
+    // Teks ditebalkan
+    fontWeight: "bold",
   },
+  // Sub-judul dalam konten (Deskripsi / Asal-usul)
   sectionTitle: {
-    marginTop: 15,               
-    fontSize: 16,                
-    fontWeight: "bold",         
-    color: colors.primary,      
+    // Beri jarak atas memisah dari komponen sebelum
+    marginTop: 15,
+    // Ukuran 16
+    fontSize: 16,
+    // Ketebalan bold
+    fontWeight: "bold",
+    // Menggunakan color primary
+    color: colors.primary,
   },
+  // Paragraf / teks panjang
   desc: {
-    color: colors.black,         
-    lineHeight: 22,            
-    textAlign: "justify",       
+    // Warna solid hitam
+    color: colors.black,
+    // Memberikan jarak antar baris teks (spasi paragraf)
+    lineHeight: 22,
+    // Meratakan sisi kiri dan kanan (justify)
+    textAlign: "justify",
   },
+  // Teks loading atau kegagalan
   errorText: {
-    textAlign: "center",         
-    marginTop: 20,               
-    color: "red",               
+    // Teks di tengah
+    textAlign: "center",
+    // Jarak atas
+    marginTop: 20,
+    // Warna merah peringatan
+    color: "red",
   },
 });
