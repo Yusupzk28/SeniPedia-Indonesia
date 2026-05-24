@@ -1,89 +1,78 @@
-// Import React dan hooks (useEffect, useState) yang dibutuhkan
+// Mengimpor library React dan hook useState, useEffect dari paket 'react'
 import React, { useEffect, useState } from "react";
-// Import komponen-komponen UI dasar dari React Native
+// Mengimpor komponen visual dasar dari 'react-native'
 import { View, Text, StyleSheet, Image, TouchableOpacity, Pressable, FlatList, Alert, } from "react-native";
-// Import SafeAreaView agar UI tidak tertutup notch/status bar HP
+// Mengimpor SafeAreaView dari 'react-native-safe-area-context' untuk menyesuaikan tampilan dengan batas layar perangkat
 import { SafeAreaView } from "react-native-safe-area-context";
-// Import file warna dari tema aplikasi
+// Mengimpor objek warna dari file tema lokal
 import { colors } from "../../assets/theme";
-// Import icon Edit dan Trash2 (ikon tempat sampah) dari lucide-react-native
+// Mengimpor ikon Edit dan Trash2 dari library 'lucide-react-native'
 import { Edit, Trash2, } from "lucide-react-native";
-// Import hook useNavigation untuk pindah halaman
+// Mengimpor hook useNavigation untuk akses navigasi antar layar
 import { useNavigation } from "@react-navigation/native";
-// Import konfigurasi API (axios) untuk request data
-import api from "../services/api";
-// Deklarasi komponen utama Profile
+// Mengimpor konfigurasi koneksi Supabase dari file libs
+import { supabase } from "../libs/supabase";
+
+// Mendefinisikan komponen utama Profile
 const Profile = () => {
-  // Inisialisasi fungsi navigasi ke dalam variabel navigation
+  // Inisialisasi hook navigasi ke variabel navigation
   const navigation = useNavigation();
-  // State artList untuk menyimpan data seni, default berupa array kosong
+  // Mendefinisikan state artList untuk menyimpan array data kesenian
   const [artList, setArtList] = useState([]);
-  // Fungsi asynchronous untuk mengambil data seni dari API
+  
+  // Fungsi asinkron untuk mengambil data dari Supabase
   const getArt = async () => {
-    // Blok try untuk menangani kode yang mungkin error
+    // Memulai blok try untuk penanganan error
     try {
-      // Melakukan request GET ke endpoint "/art"
-      const response = await api.get("/art");
-      // Menyimpan data hasil response ke dalam state artList
-      setArtList(response.data);
-    // Blok catch jika terjadi error saat request API
+      // Melakukan request select ke tabel 'arts' di database
+      const { data, error } = await supabase.from("arts").select("*");
+      // Jika variabel error ada isinya, lempar error tersebut
+      if (error) throw error;
+      // Memasukkan hasil query data ke dalam state artList
+      setArtList(data);
     } catch (error) {
-      // Menampilkan pesan error di console
+      // Mencetak error ke konsol jika pengambilan data gagal
       console.log(error);
     }
   };
-  // useEffect untuk menjalankan fungsi tertentu saat komponen pertama kali dirender
+
+  // Hook useEffect untuk menjalankan logika saat komponen dimuat atau fokus
   useEffect(() => {
-    // Memanggil fungsi getArt saat halaman pertama dimuat
+    // Memanggil fungsi getArt saat komponen pertama kali di-mount
     getArt();
-    // Menambahkan listener untuk mendeteksi saat halaman ini kembali difokuskan/dibuka
-    const unsubscribe = navigation.addListener(
-      "focus",
-      // Fungsi yang dijalankan saat halaman fokus
-      () => {
-        // Memanggil kembali getArt untuk memperbarui data
-        getArt();
-      }
-    );
-    // Membersihkan listener saat komponen dilepas (unmount) mencegah memory leak
+    // Mendefinisikan listener untuk event 'focus' pada navigasi
+    const unsubscribe = navigation.addListener("focus", () => {
+      // Memanggil ulang getArt saat halaman kembali menjadi aktif (fokus)
+      getArt();
+    });
+    // Mengembalikan fungsi untuk menghapus listener saat komponen unmount
     return unsubscribe;
-  // Array kosong menandakan useEffect ini hanya berjalan sekali saat mount
-  }, []);
-  // Fungsi untuk menangani penghapusan data berdasarkan id
+  }, []); // Array kosong memastikan efek hanya berjalan sekali saat mount
+
+  // Fungsi untuk menghapus data berdasarkan parameter id
   const handleDelete = (id) => {
-    // Memunculkan pop-up alert konfirmasi sebelum menghapus
+    // Menampilkan alert konfirmasi sistem
     Alert.alert(
-      // Judul alert
-      "Hapus Data",
-      // Pesan alert
-      "Yakin ingin menghapus data ini?",
-      // Array opsi tombol pada alert
+      "Hapus Data", // Judul alert
+      "Yakin ingin menghapus data ini?", // Pesan alert
       [
+        // Tombol opsi 1: Batal (tidak melakukan apa-apa)
+        { text: "Batal", },
+        // Tombol opsi 2: Hapus
         {
-          // Tombol Batal
-          text: "Batal",
-        },
-        {
-          // Tombol Hapus
-          text: "Hapus",
-          // Fungsi yang dijalankan saat tombol Hapus ditekan
+          text: "Hapus", 
+          // Fungsi async yang berjalan saat tombol Hapus ditekan
           onPress: async () => {
-            // Blok try untuk proses delete API
+            // Memulai blok try untuk operasi delete
             try {
-              // Melakukan request DELETE ke endpoint "/art/{id}"
-              await api.delete(`/art/${id}`);
-              // Memanggil getArt lagi untuk merefresh daftar setelah data dihapus
+              // Menghapus baris dari tabel 'arts' berdasarkan ID yang sesuai
+              await supabase.from("arts").delete().eq("id", id);
+              // Memuat ulang data setelah penghapusan
               getArt();
-              // Menampilkan alert sukses
-              Alert.alert(
-                // Judul alert sukses
-                "Berhasil",
-                // Pesan alert sukses
-                "Data berhasil dihapus"
-              );
-            // Blok catch jika delete gagal
+              // Memberikan feedback sukses melalui alert
+              Alert.alert("Berhasil", "Data berhasil dihapus");
             } catch (error) {
-              // Menampilkan pesan error di console
+              // Mencetak error jika proses delete gagal
               console.log(error);
             }
           },
@@ -91,268 +80,113 @@ const Profile = () => {
       ]
     );
   };
-  // Fungsi untuk merender setiap item/baris pada FlatList
+
+  // Fungsi untuk merender tiap item dalam FlatList
   const renderItem = ({ item }) => {
     return (
-      // Pembungkus utama untuk setiap kartu item
+      // Komponen View sebagai pembungkus kartu
       <View style={styles.card}>
-        {/* Gambar item kesenian */}
-        <Image
-          // Sumber gambar diambil dari properti image pada item
-          source={{ uri: item.image }}
-          // Menerapkan gaya pada gambar kartu
-          style={styles.cardImage}
-        />
-        {/* Pembungkus teks (judul dan kategori) yang memenuhi sisa ruang */}
+        {/* Menampilkan gambar item dengan source URI */}
+        <Image source={{ uri: item.image }} style={styles.cardImage} />
+        {/* View pembungkus teks dengan flex: 1 agar memenuhi sisa ruang */}
         <View style={{ flex: 1 }}>
           {/* Menampilkan judul kesenian */}
-          <Text style={styles.cardTitle}>
-            {item.title}
-          </Text>
+          <Text style={styles.cardTitle}>{item.title}</Text>
           {/* Menampilkan kategori kesenian */}
-          <Text style={styles.cardCategory}>
-            {item.category}
-          </Text>
+          <Text style={styles.cardCategory}>{item.category}</Text>
         </View>
-        {/* Tombol yang bisa ditekan untuk menghapus item */}
-        <Pressable
-          // Menjalankan handleDelete dengan id item saat ditekan
-          onPress={() => handleDelete(item.id)}
-        >
-          {/* Menampilkan icon tempat sampah dengan warna primary dan ukuran 22 */}
+        {/* Tombol interaktif untuk menghapus item */}
+        <Pressable onPress={() => handleDelete(item.id)}>
+          {/* Icon tempat sampah */}
           <Trash2 color={colors.primary} size={22} />
         </Pressable>
       </View>
     );
   };
-  // Tampilan UI utama dari komponen Profile
+
+  // Bagian utama render antarmuka
   return (
-    // Membungkus seluruh tampilan dengan SafeAreaView
+    // SafeAreaView memastikan konten tidak tertutup status bar
     <SafeAreaView style={styles.container}>
-      {/* List dinamis untuk menampilkan data artList */}
+      {/* FlatList untuk menampilkan daftar data secara efisien */}
       <FlatList
-        // Menentukan sumber data dari state artList
-        data={artList}
-        // Menentukan key unik untuk setiap item berdasarkan id
-        keyExtractor={(item) => item.id}
-        // Menyembunyikan scrollbar vertikal
-        showsVerticalScrollIndicator={false}
-        // Komponen yang dirender di bagian paling atas sebelum list data
+        data={artList} // Sumber data array dari state
+        keyExtractor={(item) => item.id} // Kunci unik setiap item berdasarkan ID
+        showsVerticalScrollIndicator={false} // Menyembunyikan bar scroll vertikal
+        // Header komponen untuk bagian profil
         ListHeaderComponent={
-          // Menggunakan fragment (tag kosong) untuk membungkus beberapa elemen
           <>
-            {/* Pembungkus area profil user */}
+            {/* Box container untuk profil */}
             <View style={styles.profileBox}>
-              {/* Gambar foto profil dari aset lokal */}
-              <Image
-                // Sumber gambar dari folder assets
-                source={require("../../assets/profile.jpg")}
-                // Menerapkan gaya foto profil
-                style={styles.image}
-              />
-              {/* Teks nama user */}
-              <Text style={styles.name}>
-                Yusup ZK
-              </Text>
-              {/* Pembungkus area statistik user */}
+              {/* Foto profil */}
+              <Image source={require("../../assets/profile.jpg")} style={styles.image} />
+              {/* Nama pengguna */}
+              <Text style={styles.name}>Yusup ZK</Text>
+              {/* Box statistik */}
               <View style={styles.stats}>
-                {/* Pembungkus satu buah item statistik */}
-                <View style={styles.item}>                  
-                  {/* Label teks statistik */}
+                {/* Item statistik */}
+                <View style={styles.item}>
                   <Text style={styles.textSeni}>Total Seni</Text>
-                  {/* Angka jumlah seni berdasarkan panjang array artList */}
-                  <Text style={styles.number}>
-                    {artList.length}
-                  </Text>
+                  <Text style={styles.number}>{artList.length}</Text>
                 </View>
               </View>
-              {/* Tombol untuk edit profil */}
+              {/* Tombol edit profil */}
               <TouchableOpacity style={styles.button}>
-                {/* Teks di dalam tombol */}
-                <Text style={styles.buttonText}>
-                  Edit Profile
-                </Text>
+                <Text style={styles.buttonText}>Edit Profile</Text>
               </TouchableOpacity>
             </View>
-            {/* Judul daftar kesenian */}
-            <Text style={styles.listTitle}>
-              Data Kesenian
-            </Text>
+            {/* Judul list */}
+            <Text style={styles.listTitle}>Data Kesenian</Text>
           </>
         }
-        // Menentukan fungsi renderItem untuk menggambar tiap baris data
-        renderItem={renderItem}
-        // Menerapkan padding pada seluruh isi FlatList, termasuk padding bawah agar tidak tertutup tombol mengambang
-        contentContainerStyle={{
-          padding: 20,
-          paddingBottom: 120,
-        }}
+        renderItem={renderItem} // Fungsi untuk menggambar tiap baris item
+        // Styling untuk konten di dalam FlatList
+        contentContainerStyle={{ padding: 20, paddingBottom: 120, }}
       />
-      {/* Tombol mengambang (Floating Action Button) untuk tambah data */}
-      <Pressable
-        // Menerapkan gaya untuk tombol mengambang
-        style={styles.floatingButton}
-        // Navigasi ke halaman "AddArt" saat ditekan
-        onPress={() =>
-          navigation.navigate("AddArt")
-        }
-      >
-        {/* Ikon Edit di dalam tombol mengambang */}
+      {/* Tombol melayang untuk tambah data */}
+      <Pressable style={styles.floatingButton} onPress={() => navigation.navigate("AddArt")}>
+        {/* Ikon di dalam tombol */}
         <Edit color={colors.white} size={20} />
       </Pressable>
     </SafeAreaView>
   );
 };
-// Mengekspor komponen agar bisa dipakai di file lain
+
+// Ekspor komponen Profile
 export default Profile;
-// Kumpulan style untuk komponen Profile
+
+// Definisi styling menggunakan StyleSheet
 const styles = StyleSheet.create({
-  // Style untuk container utama layar
-  container: {
-    // Memenuhi seluruh ruang layar
-    flex: 1,
-    // Warna background dari tema
-    backgroundColor: colors.background,
-  },
-  // Style untuk box profil user
-  profileBox: {
-    // Memposisikan konten di tengah secara horizontal
-    alignItems: "center",
-    // Jarak antar elemen di dalam box
-    gap: 12,
-    // Jarak margin bawah ke elemen berikutnya
-    marginBottom: 30,
-  },
-  // Style untuk gambar profil
-  image: {
-    // Lebar gambar
-    width: 110,
-    // Tinggi gambar
-    height: 110,
-    // Radius agar gambar menjadi bulat sempurna (setengah dari ukuran width/height)
-    borderRadius: 60,
-  },
-  // Style untuk tombol aksi melayang
-  floatingButton: {
-    // Warna background primer
-    backgroundColor: colors.primary,
-    // Jarak ruang di dalam tombol
-    padding: 15,
-    // Posisinya absolut, lepas dari arus dokumen normal
-    position: "absolute",
-    // Jarak 24px dari bawah layar
-    bottom: 24,
-    // Jarak 24px dari kanan layar
-    right: 24,
-    // Radius sudut tombol
-    borderRadius: 15,
-    // Efek bayangan (shadow) pada Android
-    elevation: 5,
-  },
-  // Style untuk teks nama
-  name: {
-    // Ukuran huruf
-    fontSize: 18,
-    // Jenis font yang digunakan
-    fontFamily: "Serif-Bold",
-    // Warna teks primer
-    color: colors.primary,
-  },
-  // Style untuk pembungkus angka stat
-  stats: {
-    // Menyusun elemen secara horizontal (kiri ke kanan)
-    flexDirection: "row",
-    // Jarak antar item statistik
-    gap: 40,
-  },
-  // Style untuk tiap kotak item statistik
-  item: {
-    // Teks berada di tengah secara horizontal
-    alignItems: "center",
-  },
-  // Style untuk teks label stat
-  textSeni: {
-    // Meratakan ke tengah (catatan: pada Text, textAlign lebih tepat, tapi alignItems tidak masalah di dalam View)
-    alignItems: "center",
-    // Warna teks primer
-    color: colors.primary,
-  },
-  // Style untuk nilai angka statistik
-  number: {
-    // Ketebalan font
-    fontWeight: "bold",
-    // Warna teks sekunder
-    color: colors.secondary,
-  },
-  // Style untuk tombol edit profil
-  button: {
-    // Warna latar primer
-    backgroundColor: colors.primary,
-    // Padding dalam tombol
-    padding: 10,
-    // Radius sudut
-    borderRadius: 10,
-  },
-  // Style untuk tulisan pada tombol edit
-  buttonText: {
-    // Warna putih
-    color: colors.white,
-    // Teks tebal
-    fontWeight: "bold",
-  },
-  // Style untuk judul di atas list
-  listTitle: {
-    // Ukuran font
-    fontSize: 18,
-    // Jenis font khusus
-    fontFamily: "Serif-Bold",
-    // Margin bawah memberi jarak dari list item
-    marginBottom: 15,
-    // Warna primer
-    color: colors.primary,
-  },
-  // Style untuk container tiap item data pada list
-  card: {
-    // Warna latar belakang putih
-    backgroundColor: colors.white,
-    // Padding bagian dalam kartu
-    padding: 12,
-    // Sudut melengkung
-    borderRadius: 12,
-    // Margin bawah memberi jarak antar kartu
-    marginBottom: 12,
-    // Menyusun isi kartu menyamping (gambar - teks - ikon)
-    flexDirection: "row",
-    // Menyelaraskan konten secara vertikal di tengah
-    alignItems: "center",
-    // Jarak antar elemen dalam kartu
-    gap: 12,
-    // Efek bayangan kecil
-    elevation: 2,
-  },
-  // Style untuk gambar di dalam card
-  cardImage: {
-    // Lebar gambar
-    width: 70,
-    // Tinggi gambar
-    height: 70,
-    // Sudut melengkung pada gambar
-    borderRadius: 10,
-  },
-  // Style untuk judul kesenian dalam card
-  cardTitle: {
-    // Font khusus
-    fontFamily: "Serif-Bold",
-    // Ukuran teks
-    fontSize: 15,
-    // Warna teks primer
-    color: colors.primary,
-  },
-  // Style untuk teks kategori dalam card
-  cardCategory: {
-    // Warna sekunder
-    color: colors.secondary,
-    // Margin atas untuk memberi ruang dari judul
-    marginTop: 4,
-  },
+  // Container utama layar
+  container: { flex: 1, backgroundColor: colors.background, },
+  // Kotak profil
+  profileBox: { alignItems: "center", gap: 12, marginBottom: 30, },
+  // Gambar profil
+  image: { width: 110, height: 110, borderRadius: 60, },
+  // Tombol melayang
+  floatingButton: { backgroundColor: colors.primary, padding: 15, position: "absolute", bottom: 24, right: 24, borderRadius: 15, elevation: 5, },
+  // Nama user
+  name: { fontSize: 18, fontFamily: "Serif-Bold", color: colors.primary, },
+  // Stats
+  stats: { flexDirection: "row", gap: 40, },
+  // Item stat
+  item: { alignItems: "center", },
+  // Label teks stat
+  textSeni: { alignItems: "center", color: colors.primary, },
+  // Angka stat
+  number: { fontWeight: "bold", color: colors.secondary, },
+  // Tombol edit
+  button: { backgroundColor: colors.primary, padding: 10, borderRadius: 10, },
+  // Teks tombol
+  buttonText: { color: colors.white, fontWeight: "bold", },
+  // Judul list
+  listTitle: { fontSize: 18, fontFamily: "Serif-Bold", marginBottom: 15, color: colors.primary, },
+  // Kartu item
+  card: { backgroundColor: colors.white, padding: 12, borderRadius: 12, marginBottom: 12, flexDirection: "row", alignItems: "center", gap: 12, elevation: 2, },
+  // Gambar kartu
+  cardImage: { width: 70, height: 70, borderRadius: 10, },
+  // Judul di kartu
+  cardTitle: { fontFamily: "Serif-Bold", fontSize: 15, color: colors.primary, },
+  // Kategori di kartu
+  cardCategory: { color: colors.secondary, marginTop: 4, },
 });

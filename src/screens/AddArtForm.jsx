@@ -1,283 +1,360 @@
-// Import react dan useState
+// Mengimpor React dan hook useState untuk manajemen state lokal
 import React, { useState } from "react";
-// Import utilitas UI dasar react-native
-import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, Alert, ActivityIndicator, } from "react-native";
-// Import Ikon panah kiri
+// Mengimpor komponen dan utilitas bawaan dari React Native untuk membangun UI
+import {
+  View, // Komponen dasar sebagai wadah/container untuk elemen lain
+  Text, // Komponen untuk menampilkan teks
+  TextInput, // Komponen input teks agar pengguna dapat mengetik
+  Pressable, // Komponen yang mendeteksi sentuhan/klik pengguna
+  StyleSheet, // Utilitas untuk membuat objek gaya (styling)
+  ScrollView, // Komponen wadah yang memungkinkan isinya di-scroll
+  Alert, // API untuk menampilkan popup peringatan/pesan
+  ActivityIndicator, // Komponen untuk menampilkan animasi loading (spinner)
+} from "react-native";
+// Mengimpor ikon panah kiri dari library lucide-react-native
 import { ArrowLeft } from "lucide-react-native";
-// Import fungsi router untuk kembali atau pindah layar
+// Mengimpor hook navigasi untuk berpindah antar layar
 import { useNavigation } from "@react-navigation/native";
-// Import tema warna global
+// Mengimpor palet warna kustom dari file tema lokal
 import { colors } from "../../assets/theme";
-// Import file fetch api 
-import api from "../services/api";
-// Fungsi komponen Form Tambah
+// Mengimpor seluruh fungsi dari expo-image-picker untuk mengakses galeri/kamera
+import * as ImagePicker from "expo-image-picker";
+// Mengimpor seluruh fungsi dari expo-image-manipulator untuk mengedit (kompres/resize) gambar
+import * as ImageManipulator from "expo-image-manipulator";
+// Mengimpor instance Supabase yang sudah dikonfigurasi untuk interaksi database & storage
+import { supabase } from "../libs/supabase";
+// Mendeklarasikan komponen fungsional utama bernama AddArtForm
 const AddArtForm = () => {
-  // Navigation hook dipanggil ke dalam satu variabel
+  // Menginisialisasi objek navigasi untuk fungsi kembali (goBack) atau pindah halaman
   const navigation = useNavigation();
-  // Array objek statis untuk list button pilihan kategori seni
+  // Mendeklarasikan array berisi objek daftar kategori seni sebagai pilihan statis
   const dataCategory = [
-    { id: 1, name: "Tari" },
-    { id: 2, name: "Musik" },
-    { id: 3, name: "Batik" },
-    { id: 4, name: "Wayang" },
-    { id: 5, name: "Lukisan" },
+    { id: 1, name: "Tari" }, // Objek kategori Tari dengan id 1
+    { id: 2, name: "Musik" }, // Objek kategori Musik dengan id 2
+    { id: 3, name: "Batik" }, // Objek kategori Batik dengan id 3
+    { id: 4, name: "Wayang" }, // Objek kategori Wayang dengan id 4
+    { id: 5, name: "Lukisan" }, // Objek kategori Lukisan dengan id 5
   ];
-  // State loading saat sedang proses pengiriman API, default false
+  // Membuat state 'loading' dengan nilai awal 'false' untuk status proses submit
   const [loading, setLoading] = useState(false);
-  // State untuk menampung satu objek form berisi input teks pengguna
+  // Membuat state 'image' dengan nilai awal 'null' untuk menyimpan URI gambar sementara
+  const [image, setImage] = useState(null);
+  // Membuat state 'newArt' berupa objek untuk menampung data input form
   const [newArt, setNewArt] = useState({
-    title: "",
-    category: {},
-    image: "",
-    origin: "",
-    desc: "",
-    asalUsul: "",
+    title: "", // Menyimpan judul kesenian, awal kosong
+    category: {}, // Menyimpan objek kategori yang dipilih, awal kosong
+    origin: "", // Menyimpan daerah asal kesenian, awal kosong
+    desc: "", // Menyimpan deskripsi kesenian, awal kosong
+    asalUsul: "", // Menyimpan teks asal usul/sejarah kesenian, awal kosong
   });
-  // Fungsi dinamis yang akan update state 'newArt' tiap ketikan terjadi 
+  // Fungsi untuk memperbarui state 'newArt' secara dinamis berdasarkan input
   const handleChange = (key, value) => {
+    // Memperbarui state 'newArt' menggunakan setter
     setNewArt({
-      // Menduplikasi/menyalin isi data newArt lama (spread operator)
-      ...newArt,
-      // Menimpa nilai key yang dituju dengan nilai baru dari input
-      [key]: value,
+      ...newArt, // Menyalin seluruh data state 'newArt' yang sudah ada
+      [key]: value, // Memperbarui hanya nilai pada properti 'key' yang dituju
     });
   };
-  // Fungsi dieksekusi saat tombol 'Simpan' ditekan
-  const handleSubmit = async () => {
-    // Logical IF memvalidasi apakah ada field yang kosong, kategori dicek .name-nya
-    if (
-      !newArt.title ||
-      !newArt.origin ||
-      !newArt.image ||
-      !newArt.desc ||
-      !newArt.asalUsul ||
-      !newArt.category.name
-    ) {
-      // Menampilkan alert error bahwa data tidak komplit
+  // Fungsi asinkron untuk memilih gambar dari galeri perangkat
+  const handleImagePick = async () => {
+    // Meminta izin akses ke galeri media pengguna secara asinkron
+    const permissionResult =
+      await ImagePicker.requestMediaLibraryPermissionsAsync();
+    // Mengevaluasi apakah izin ditolak oleh pengguna
+    if (!permissionResult.granted) {
+      // Menampilkan popup peringatan bahwa izin ditolak
       Alert.alert(
-        "Peringatan",
-        "Semua data wajib diisi"
+        "Izin Ditolak", // Judul popup
+        "Aplikasi membutuhkan akses galeri" // Pesan popup
       );
-      // Menghentikan laju eksekusi function jika field kosong
+      // Menghentikan eksekusi fungsi jika izin tidak diberikan
       return;
     }
-    // Memulai blok request
+    // Membuka galeri untuk memilih gambar dan menunggu hasilnya
+    let result =
+      await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images, // Membatasi agar hanya file gambar yang bisa dipilih
+        allowsEditing: true, // Mengizinkan pengguna memotong/mengedit gambar sebelum dipilih
+        aspect: [16, 9], // Mengatur rasio pemotongan gambar menjadi 16:9
+        quality: 1, // Meminta gambar dengan kualitas tertinggi (1)
+      });
+    // Mengecek apakah pengguna benar-benar memilih gambar (tidak membatalkan)
+    if (!result.canceled) {
+      // Memanipulasi (mengubah ukuran dan kompresi) gambar yang dipilih
+      const manipulatedResult =
+        await ImageManipulator.manipulateAsync(
+          result.assets[0].uri, // Mengambil URI gambar dari hasil pemilihan
+          [{ resize: { width: 1920, height: 1080 } }], // Mengubah ukuran resolusi maksimal ke 1920x1080
+          {
+            compress: 1, // Tidak mengurangi kualitas kompresi bawaan pada tahap ini
+            format: ImageManipulator.SaveFormat.JPEG, // Menyimpan format akhir sebagai JPEG
+          }
+        );
+      // Menyimpan URI gambar hasil manipulasi ke dalam state 'image'
+      setImage(manipulatedResult.uri);
+    }
+  };
+  // Fungsi asinkron untuk memproses dan mengirim data form ke server/database
+  const handleSubmit = async () => {
+    // Memeriksa apakah ada salah satu field form atau gambar yang belum diisi
+    if (
+      !newArt.title || // Cek judul kosong
+      !newArt.origin || // Cek daerah asal kosong
+      !newArt.desc || // Cek deskripsi kosong
+      !newArt.asalUsul || // Cek asal usul kosong
+      !newArt.category.name || // Cek nama kategori belum dipilih
+      !image // Cek gambar belum diunggah
+    ) {
+      // Menampilkan popup peringatan jika ada data yang kosong
+      Alert.alert(
+        "Peringatan", // Judul peringatan
+        "Semua data wajib diisi" // Pesan instruksi agar diisi lengkap
+      );
+      // Menghentikan fungsi jika validasi gagal
+      return;
+    }
+    // Blok try-catch untuk menangani potensi error selama proses upload dan insert
     try {
-      // Mengubah tombol menjadi muter loading
+      // Mengubah state loading menjadi true untuk memunculkan indikator proses
       setLoading(true);
-      // Mengirim request data dengan method POST agar terekam ke database/mockapi
-      await api.post("/art", {
-        title: newArt.title,
-        // Dari object category, ambil .name nya saja untuk disimpan stringnya di DB
-        category: newArt.category.name,
-        image: newArt.image,
-        origin: newArt.origin,
-        desc: newArt.desc,
-        asalUsul: newArt.asalUsul,
-        // Buat timestamp unix detik ini sebagai waku pembuatan data
-        createdAt: Date.now(),
-      });
-      // Menampilkan pop-up peringatan hijau atau sukses masuk
+      // Mengambil bagian paling akhir dari URI sebagai nama file asli
+      let filename =
+        image.substring(image.lastIndexOf("/") + 1);
+      // Memisahkan nama file berdasarkan titik untuk mendapatkan ekstensi (misal: jpg)
+      const extension =
+        filename.split(".").pop();
+      // Mengambil nama file murni tanpa ekstensinya
+      const name =
+        filename.split(".").slice(0, -1).join(".");
+      // Membuat nama file baru yang unik dengan menggabungkan nama, waktu saat ini, dan ekstensi
+      filename =
+        name + Date.now() + "." + extension;
+      // Mengambil data gambar mentah dari URI perangkat pengguna
+      const fileImage = await fetch(image);
+      // Mengonversi data gambar mentah tersebut menjadi format ArrayBuffer agar bisa diupload
+      const arrayBuffer =
+        await fileImage.arrayBuffer();
+      // Mengunggah ArrayBuffer gambar ke Supabase Storage pada bucket 'seni-pedia'
+      const { error: uploadError } =
+        await supabase.storage
+          .from("seni-pedia") // Menunjuk ke bucket bernama 'seni-pedia'
+          .upload(filename, arrayBuffer, { // Melakukan proses unggah file
+            contentType: "image/jpeg", // Menetapkan tipe konten file sebagai JPEG
+            upsert: true, // Mengizinkan penggantian file jika namanya kebetulan sama
+          });
+      // Memeriksa apakah terjadi kesalahan saat proses upload
+      if (uploadError) {
+        // Menampilkan pesan error spesifik dari Supabase ke pengguna
+        Alert.alert(
+          "Error Upload", // Judul error
+          uploadError.message // Detail error dari Supabase
+        );
+        // Mematikan indikator loading
+        setLoading(false);
+        // Menghentikan proses submit
+        return;
+      }
+      // Meminta URL publik dari gambar yang baru saja berhasil diunggah di Supabase
+      const {
+        data: { publicUrl }, // Mendestrukturisasi respons untuk langsung mengambil publicUrl
+      } = supabase.storage
+        .from("seni-pedia") // Mengarah ke bucket 'seni-pedia'
+        .getPublicUrl(filename); // Fungsi mendapatkan URL yang bisa diakses publik
+      // Memasukkan seluruh data teks dan URL gambar ke tabel 'arts' di database Supabase
+      const { error } =
+        await supabase
+          .from("arts") // Mengarah ke tabel 'arts'
+          .insert({ // Melakukan perintah insert (tambah data)
+            title: newArt.title, // Mengisi kolom title
+            category: newArt.category.name, // Mengisi kolom category dengan nama kategori
+            image: publicUrl, // Mengisi kolom image dengan URL publik gambar
+            origin: newArt.origin, // Mengisi kolom origin
+            desc: newArt.desc, // Mengisi kolom desc
+            asalUsul: newArt.asalUsul, // Mengisi kolom asalUsul
+            createdAt: new Date().toISOString(), // Menyimpan waktu pembuatan data dalam format ISO string
+          });
+      // Memeriksa apakah ada error saat memasukkan data ke tabel
+      if (error) {
+        // Menampilkan pesan gagal terkait database
+        Alert.alert(
+          "Error Database", // Judul error database
+          error.message // Pesan detail error database
+        );
+        // Mematikan indikator loading
+        setLoading(false);
+        // Menghentikan fungsi
+        return;
+      }
+      // Menampilkan pesan sukses karena upload gambar dan insert data berhasil
       Alert.alert(
-        "Berhasil",
-        "Data kesenian berhasil ditambahkan"
+        "Berhasil", // Judul sukses
+        "Data berhasil ditambahkan" // Pesan sukses
       );
-      // Membersihkan form (mengosongkan) kembali ke sedia kala usai sukses
+      // Mengembalikan form state ke kondisi kosong seperti semula
       setNewArt({
-        title: "",
-        category: {},
-        image: "",
-        origin: "",
-        desc: "",
-        asalUsul: "",
+        title: "", // Kosongkan title
+        category: {}, // Kosongkan category
+        origin: "", // Kosongkan origin
+        desc: "", // Kosongkan deskripsi
+        asalUsul: "", // Kosongkan asal usul
       });
-      // Kembali otomatis ke layer/halaman yang memanggil ini (pop / close)
+      // Mengosongkan kembali state gambar yang dipilih
+      setImage(null);
+      // Mematikan indikator loading karena semua proses selesai
+      setLoading(false);
+      // Kembali ke layar/halaman sebelumnya secara otomatis
       navigation.goBack();
-    // Memproses jika post request gagal
-    } catch (error) {
-      // Print detil teknis error dari axios response (jika ada) di console
-      console.log(
-        "ERROR ADD DATA : ",
-        error.response?.data || error.message
-      );
-      // Muncul alert di UI pengguna
+    } catch (error) { // Menangkap error lain yang mungkin terjadi (seperti jaringan putus)
+      // Mencetak detail error ke konsol untuk keperluan debug developer
+      console.log(error);
+      // Menampilkan pesan error umum kepada pengguna
       Alert.alert(
-        "Error",
-        "Gagal menambahkan data"
+        "Error", // Judul error umum
+        "Gagal upload data" // Pesan fallback
       );
-    // Finally akan selalu dieksekusi apapun hasil dari try-catch
-    } finally {
-      // Mengembalikan UI status tombol loading ke semula false
+      // Mematikan indikator loading agar UI tidak macet
       setLoading(false);
     }
   };
-  // Mengembalikan Render Tree React komponen UI 
+  // Mulai me-render antarmuka pengguna (UI)
   return (
-    // Pembungkus utama 
+    // Wadah utama yang mencakup seluruh layar aplikasi
     <View style={styles.container}>
-      {/* HEADER NAVIGASI */}
+      {/* Bagian Header Aplikasi */}
       <View style={styles.header}>
-        {/* Tombol kembali pakai Pressable agar ada efek jika disentuh */}
+        {/* Tombol yang bisa ditekan untuk memicu navigasi mundur */}
         <Pressable onPress={() => navigation.goBack()}>
-          {/* Ikon kembali */}
+          {/* Ikon panah kiri dengan warna hitam dan ukuran 24 */}
           <ArrowLeft color={colors.black} size={24} />
         </Pressable>
-        {/* Kotak container tulisan header memakan sisa tempat ke tengah */}
+        {/* Wadah pembungkus teks header agar posisinya seimbang di tengah */}
         <View style={{ flex: 1, alignItems: "center" }}>
-          {/* Label halaman saat ini */}
+          {/* Teks judul halaman */}
           <Text style={styles.title}>
             Tambah Kesenian
           </Text>
         </View>
       </View>
-      {/* FORM UTAMA DENGAN SCROLL */}
+      {/* Area yang bisa di-scroll untuk form pengisian data */}
       <ScrollView
-        // Hilangkan garis penunjuk scroll vertikal
-        showsVerticalScrollIndicator={false}
-        // Styling padding isi pada ScrollView
-        contentContainerStyle={{
-          padding: 20,
-          gap: 15,
-          paddingBottom: 120, // Beri jarak sisa bawah form agar tak tabrakan sama menu dsb
+        showsVerticalScrollIndicator={false} // Menyembunyikan garis scroll (scrollbar) vertikal
+        contentContainerStyle={{ // Menerapkan gaya khusus untuk area konten di dalam ScrollView
+          padding: 20, // Memberikan jarak dari tepi layar sebesar 20px
+          gap: 15, // Memberikan jarak antar elemen dalam form sebesar 15px
+          paddingBottom: 120, // Memberikan ruang ekstra di bawah agar tidak tertutup bottom bar
         }}
       >
-        {/* Input Text Box: Nama/Judul */}
+        {/* Wadah input untuk Nama Kesenian dengan gaya border */}
         <View style={input.border}>
+          {/* Elemen input untuk mengetik teks */}
           <TextInput
-            // Tulisan default buram
-            placeholder="Nama Kesenian"
-            // Warna tulisan default dari tema
-            placeholderTextColor={colors.grey}
-            // Bind nilai teks ke state
-            value={newArt.title}
-            // Saat diketik panggil fungsi update state 'title'
-            onChangeText={(text) =>
-              handleChange("title", text)
+            placeholder="Nama Kesenian" // Teks petunjuk saat input kosong
+            placeholderTextColor={colors.grey} // Mengatur warna teks petunjuk
+            value={newArt.title} // Mengikat (bind) nilai input ke state newArt.title
+            onChangeText={(text) => // Event saat teks diketik oleh pengguna
+              handleChange("title", text) // Memanggil fungsi untuk update state 'title'
             }
-            // Memberi gaya pada input field
-            style={input.text}
+            style={input.text} // Menerapkan gaya untuk teks input
           />
         </View>
-        {/* Input Text Box: Asal daerah */}
+        {/* Wadah input untuk Asal Daerah */}
         <View style={input.border}>
+          {/* Elemen input untuk daerah asal */}
           <TextInput
-            // Penanda teks box
-            placeholder="Asal Daerah"
-            // Warna placeholder
-            placeholderTextColor={colors.grey}
-            // Mengambil dari properti origin state
-            value={newArt.origin}
-            // Memicu perubahan di kunci 'origin'
-            onChangeText={(text) =>
-              handleChange("origin", text)
+            placeholder="Asal Daerah" // Teks petunjuk saat kosong
+            placeholderTextColor={colors.grey} // Warna teks petunjuk abu-abu
+            value={newArt.origin} // Mengikat nilai input ke state newArt.origin
+            onChangeText={(text) => // Event listener ketika ada perubahan teks
+              handleChange("origin", text) // Memperbarui state 'origin'
             }
-            // Style teks input
-            style={input.text}
+            style={input.text} // Menerapkan gaya teks standar
           />
         </View>
-        {/* Input Text Area: Deskripsi (minHeight 150 dibuat tinggi biar kotak besar) */}
+        {/* Wadah input untuk Deskripsi, diberi gaya border dan minimal tinggi agar lebih besar */}
         <View style={[input.border, { minHeight: 150 }]}>
+          {/* Input multiline untuk teks panjang (Deskripsi) */}
           <TextInput
-            // Judul box panjang
-            placeholder="Deskripsi"
-            // Warna teks
-            placeholderTextColor={colors.grey}
-            // Multiline mengizinkan user mengetik dienter/banyak baris seperti textarea HTML
-            multiline
-            // Teks box dimulai dari ujung pojok kiri atas
-            textAlignVertical="top"
-            // Variabel isi value deskripsi
-            value={newArt.desc}
-            // Method panggil update state
-            onChangeText={(text) =>
-              handleChange("desc", text)
+            placeholder="Deskripsi" // Teks petunjuk
+            placeholderTextColor={colors.grey} // Warna petunjuk abu-abu
+            multiline // Mengizinkan teks untuk turun ke baris baru (enter)
+            textAlignVertical="top" // Memaksa teks dimulai dari kiri atas, bukan tengah
+            value={newArt.desc} // Mengikat nilai ke state newArt.desc
+            onChangeText={(text) => // Event listener saat mengetik
+              handleChange("desc", text) // Memperbarui state 'desc'
             }
-            // style
-            style={input.text}
+            style={input.text} // Gaya font standar
           />
         </View>
-        {/* Input Text Area: Asal usul sejarah panjang */}
+        {/* Wadah input untuk Asal Usul, juga diberi minimal tinggi agar besar */}
         <View style={[input.border, { minHeight: 150 }]}>
+          {/* Input multiline untuk teks panjang (Asal usul) */}
           <TextInput
-            // Tulisan box awal
-            placeholder="Asal Usul"
-            // Warnai placeholder
-            placeholderTextColor={colors.grey}
-            // Izinkan paragraf multi-baris
-            multiline
-            // Start kursor di sebelah paling atas (bukan di tengah vertikal)
-            textAlignVertical="top"
-            // Diikat dengan field asalUsul
-            value={newArt.asalUsul}
-            // Menjalankan fungsi updater state 
-            onChangeText={(text) =>
-              handleChange("asalUsul", text)
+            placeholder="Asal Usul" // Teks petunjuk Asal Usul
+            placeholderTextColor={colors.grey} // Warna abu-abu untuk petunjuk
+            multiline // Mendukung banyak baris
+            textAlignVertical="top" // Mulai ngetik dari sudut kiri atas
+            value={newArt.asalUsul} // Mengikat data ke state newArt.asalUsul
+            onChangeText={(text) => // Listener ketika pengguna mengetik
+              handleChange("asalUsul", text) // Update state 'asalUsul'
             }
-            // Format styling
-            style={input.text}
+            style={input.text} // Menggunakan style standar input teks
           />
         </View>
-        {/* Input Text Box biasa: Untuk masukkin URL/Link gambar online */}
+        {/* Tombol yang bisa ditekan untuk memicu pemilihan gambar */}
+        <Pressable
+          style={styles.uploadButton} // Menerapkan gaya tombol khusus upload
+          onPress={handleImagePick} // Menjalankan fungsi handleImagePick saat diklik
+        >
+          {/* Teks di dalam tombol upload */}
+          <Text style={styles.uploadText}>
+            Pilih Gambar
+          </Text>
+        </Pressable>
+        {/* Evaluasi bersyarat: kode dalam kurung akan dirender jika state 'image' tidak null (ada gambar) */}
+        {image && (
+          // Teks konfirmasi bahwa gambar sukses dipilih, warnanya primary
+          <Text style={{ color: colors.primary }}>
+            Gambar berhasil dipilih
+          </Text>
+        )}
+        {/* Wadah border untuk bagian pemilihan kategori */}
         <View style={input.border}>
-          <TextInput
-            // Hint bahwa ini butuh link/URL gambar
-            placeholder="Link Gambar"
-            // Warna hint
-            placeholderTextColor={colors.grey}
-            // State
-            value={newArt.image}
-            // Update khusus target "image"
-            onChangeText={(text) =>
-              handleChange("image", text)
-            }
-            // Style
-            style={input.text}
-          />
-        </View>
-        {/* Container untuk Pemilihan Kategori Seni */}
-        <View style={input.border}>
-          {/* Label untuk Kategori Seni */}
+          {/* Judul kecil untuk section kategori seni */}
           <Text style={styles.categoryTitle}>
             Kategori Seni
           </Text>
-          {/* Area map/looping memunculkan daftar jenis seni bentuk button chips/pil */}
+          {/* Wadah untuk menata daftar kategori secara fleksibel (row & wrap) */}
           <View style={styles.categoryContainer}>
-            {/* Lakukan mapping dari array kategori data statis */}
+            {/* Melakukan iterasi/looping pada array dataCategory untuk me-render setiap pilihan */}
             {dataCategory.map((item) => {
-              // Menentukan apakah item pada iterasi saat ini sama ID-nya dengan kategori di state object (mengecek status tombol hidup/aktif)
+              // Mengecek apakah kategori ini sama dengan kategori yang saat ini dipilih di state
               const active =
                 item.id === newArt.category.id;
-              // Me-return tombol pill 
+              // Mengembalikan (me-render) elemen UI tombol untuk setiap kategori
               return (
                 <Pressable
-                  // Key id index untuk loop reat
-                  key={item.id}
-                  // Mengubah seluruh objek 'category' di state newArt menjadi item objek ini
-                  onPress={() =>
-                    handleChange("category", item)
+                  key={item.id} // Properti wajib React sebagai penanda unik untuk setiap elemen list
+                  onPress={() => // Listener ketika tombol kategori ditekan
+                    handleChange("category", item) // Memperbarui state 'category' dengan item yang dipilih
                   }
-                  // Dynamic array style: menggabungkan base-style dengan style yang disesuaikan kondisi "active"
-                  style={[
-                    styles.categoryItem,
+                  style={[ // Menggabungkan beberapa style secara dinamis
+                    styles.categoryItem, // Gaya standar untuk item kategori
                     {
-                      // Latar berganti jadi primery jika aktif, sebaliknya warna abu mati
-                      backgroundColor: active
-                        ? colors.primary
-                        : "#E5E5E5",
+                      backgroundColor: active // Memberi warna background berdasarkan status aktif
+                        ? colors.primary // Jika aktif, gunakan warna tema utama
+                        : "#E5E5E5", // Jika tidak, gunakan warna abu-abu muda
                     },
                   ]}
                 >
-                  {/* Teks penamaan kategori pill */}
+                  {/* Teks nama kategori yang ada di dalam tombol */}
                   <Text
                     style={{
-                      // Warnanya otomatis kontras dari background-nya (aktif jadi putih)
-                      color: active
-                        ? colors.white
-                        : colors.black,
+                      color: active // Memberi warna font secara dinamis
+                        ? colors.white // Teks putih jika kategori aktif/terpilih
+                        : colors.black, // Teks hitam jika tidak terpilih
                     }}
                   >
-                    {/* Hasil cetakan teks "Tari", "Musik", dst */}
-                    {item.name}
+                    {item.name} {/* Menampilkan nama dari iterasi saat ini (Tari, Musik, dll) */}
                   </Text>
                 </Pressable>
               );
@@ -285,23 +362,20 @@ const AddArtForm = () => {
           </View>
         </View>
       </ScrollView>
-      {/* FOOTER BAR BAWAH UNTUK TOMBOL SUBMIT */}
+      {/* Bagian baris paling bawah yang nempel di bagian bawah layar */}
       <View style={styles.bottomBar}>
-        {/* Tombol aksi penyimpanan ke database */}
+        {/* Tombol utama untuk submit form */}
         <Pressable
-          // Class style tombol simpan
-          style={styles.button}
-          // Binding action men-submit post payload 
-          onPress={handleSubmit}
-          // Men-disable (tdk bisa diklik) jika state loading true, menghindari dobel trigger post
-          disabled={loading}
+          style={styles.button} // Gaya tombol warna utama
+          onPress={handleSubmit} // Memanggil fungsi handleSubmit saat diklik
+          disabled={loading} // Menonaktifkan tombol agar tak bisa diklik lagi saat proses loading
         >
-          {/* Trender secara bersyarat if else: */}
+          {/* Render bersyarat: Menentukan apakah menampilkan loading atau teks simpan */}
           {loading ? (
-            // Output true: Tampilkan logo putaran loading kalau sedang proses API
+            // Jika state loading bernilai true, tampilkan animasi indikator warna putih
             <ActivityIndicator color={colors.white} />
           ) : (
-            // Output false: Tampilkan teks 'Simpan' ketika idle tak ada request berjalan
+            // Jika loading false, tampilkan teks biasa
             <Text style={styles.buttonText}>
               Simpan
             </Text>
@@ -311,118 +385,93 @@ const AddArtForm = () => {
     </View>
   );
 };
-// Export page modul
+// Mengekspor komponen AddArtForm agar bisa digunakan (di-import) oleh file/layar lain
 export default AddArtForm;
-// Objek Stylesheet utama 
+// Mendeklarasikan objek stylesheet untuk komponen utama menggunakan StyleSheet.create
 const styles = StyleSheet.create({
-  // Style layar full container 
+  // Gaya untuk wadah utama layar
   container: {
-    // Ruang penuh flex 1
-    flex: 1,
-    // Warna Latar global
-    backgroundColor: colors.background,
+    flex: 1, // Memenuhi seluruh ruang vertikal layar
+    backgroundColor: colors.background, // Menerapkan warna latar belakang dari tema
   },
-  // Bagian header navigasi back form
+  // Gaya untuk wadah header/navigasi bagian atas
   header: {
-    // Penataan tombol arrow dan tengah jadi menyamping
-    flexDirection: "row",
-    // Agar presisi posisinya terpusat vertikal
-    alignItems: "center",
-    // Ruang sisi-sisinya 20px
-    paddingHorizontal: 20,
-    // Ruang atap header
-    paddingTop: 20,
-    // Bawah atap header 10
-    paddingBottom: 10,
+    flexDirection: "row", // Menyusun elemen header secara horizontal (kiri ke kanan)
+    alignItems: "center", // Menyelaraskan item di tengah secara vertikal
+    paddingHorizontal: 20, // Memberi jarak tepi kiri dan kanan 20 piksel
+    paddingTop: 20, // Memberi jarak dari bagian paling atas sebesar 20 piksel
+    paddingBottom: 10, // Memberi jarak dari bawah header sebesar 10 piksel
   },
-  // Tulisan title "Tambah Kesenian"
+  // Gaya untuk tulisan judul di header
   title: {
-    // Ukuran tulisan
-    fontSize: 18,
-    // Font khusus aplikasi
-    fontFamily: "Serif-Bold",
-    // Warnai dengan primery
-    color: colors.primary,
+    fontSize: 18, // Ukuran font 18
+    fontFamily: "Serif-Bold", // Menggunakan jenis font Serif tebal kustom
+    color: colors.primary, // Menggunakan warna primer tema
   },
-  // Judul kecil form "Kategori Seni"
+  // Gaya untuk teks judul kecil "Kategori Seni"
   categoryTitle: {
-    // Menjauh dari tombol pill
-    marginBottom: 10,
-    // Warna suram abu text
-    color: colors.grey,
-    // Ukuran relatif kecil
-    fontSize: 14,
+    marginBottom: 10, // Memberi jarak bagian bawah 10 piksel dengan list tombol kategori
+    color: colors.grey, // Menggunakan warna font abu-abu
+    fontSize: 14, // Ukuran font 14
   },
-  // Area container yang melingkupi pil tombol-tombol
+  // Gaya untuk wadah kumpulan tombol kategori
   categoryContainer: {
-    // Menyamping row
-    flexDirection: "row",
-    // Mengizinkan item/pil turun ke baris bawah bila ruangan layar horizontal habis
-    flexWrap: "wrap",
-    // Spasi masing2 antar pil nya
-    gap: 10,
+    flexDirection: "row", // Elemen kategori berjejer mendatar
+    flexWrap: "wrap", // Jika baris sudah penuh, elemen akan turun ke baris bawahnya
+    gap: 10, // Memberikan celah/jarak sejauh 10 piksel antara tiap tombol kategori
   },
-  // Style setiap satu biji pil tombol
+  // Gaya untuk masing-masing tombol kategori individu
   categoryItem: {
-    // Jarak padding kiri kanan luas
-    paddingHorizontal: 15,
-    // Jarak padding atas bawah sedang
-    paddingVertical: 10,
-    // Lekukan pil tumpul tajam melingkar
-    borderRadius: 20,
+    paddingHorizontal: 15, // Memberi spasi horizontal (kiri-kanan) di dalam tombol 15px
+    paddingVertical: 10, // Memberi spasi vertikal (atas-bawah) di dalam tombol 10px
+    borderRadius: 20, // Membuat sudut tombol membulat penuh seperti pil
   },
-  // View untuk kotak di batas bawah layar / sticky 
+  // Gaya untuk area putih menempel di bawah layar (tempat tombol Simpan berada)
   bottomBar: {
-    // Jarak sekeliling 20
-    padding: 20,
-    // Menampilkan bingkai atas baris setebal 1 px
-    borderTopWidth: 1,
-    // Warna bingkai border
-    borderColor: "#EEEEEE",
-    // Background senada 
-    backgroundColor: colors.background,
+    padding: 20, // Memberikan bantalan jarak sejauh 20 piksel ke segala arah
+    borderTopWidth: 1, // Menambahkan garis batas (border) tipis sebesar 1 piksel di bagian atas
+    borderColor: "#EEEEEE", // Memberikan warna abu-abu sangat muda pada garis batas atas
+    backgroundColor: colors.background, // Memastikan warna latarnya sama dengan background tema
   },
-  // Komponen style tombol utama submit 
+  // Gaya untuk tombol utama "Simpan"
   button: {
-    // Blok warna primery
-    backgroundColor: colors.primary,
-    // Isi rongga dalamnya 
-    padding: 15,
-    // Dilengkungkan
-    borderRadius: 12,
-    // Centerkan tulisan
-    alignItems: "center",
+    backgroundColor: colors.primary, // Memblok tombol dengan warna primer tema
+    padding: 15, // Memberi jarak/ruang di dalam tombol sebesar 15 piksel
+    borderRadius: 12, // Membuat sisi tombol melengkung halus
+    alignItems: "center", // Memastikan teks/indikator di dalamnya berada persis di tengah
   },
-  // Tulisan dalam button itu 
+  // Gaya untuk teks di dalam tombol "Simpan"
   buttonText: {
-    // Warnanya putih
-    color: colors.white,
-    // Besaran teks normal
-    fontSize: 16,
-    // Di tebalkan 
-    fontFamily: "Serif-Bold",
+    color: colors.white, // Membuat teks berwarna putih
+    fontSize: 16, // Ukuran font dibuat sedikit lebih besar yaitu 16
+    fontFamily: "Serif-Bold", // Memakai font Serif kustom agar terlihat tegas
+  },
+  // Gaya untuk tombol "Pilih Gambar"
+  uploadButton: {
+    backgroundColor: colors.primary, // Menerapkan background warna primer tema
+    padding: 15, // Ruang isi dalam tombol 15px
+    borderRadius: 10, // Lengkungan sudut 10px
+    alignItems: "center", // Menjadikan teks center secara horizontal
+  },
+  // Gaya untuk teks dalam tombol "Pilih Gambar"
+  uploadText: {
+    color: colors.white, // Warna teks putih
+    fontWeight: "bold", // Menjadikan teks tebal bawaan (tanpa kustom font)
   },
 });
-// Stylesheet khusus untuk form input styling secara terpisah agar kode rapi
+// Mendeklarasikan objek StyleSheet tersendiri khusus untuk komponen-komponen TextInput form
 const input = StyleSheet.create({
-  // Gaya Outline / bingkai pembungkus form
+  // Gaya bingkai kotak untuk membungkus TextInput
   border: {
-    // Ketebalan sisi bingkai 1 pixel
-    borderWidth: 1,
-    // Garis bingkai abu muda hex
-    borderColor: "#D9D9D9",
-    // Menumpulkan sudut box 12px
-    borderRadius: 12,
-    // Ruang batas isi dan garis sebanyak 14
-    padding: 14,
+    borderWidth: 1, // Ketebalan garis pinggir adalah 1 piksel
+    borderColor: "#D9D9D9", // Warna garis bingkai abu-abu terang
+    borderRadius: 12, // Sudut kotak input melengkung 12 piksel
+    padding: 14, // Bantalan ruang kosong antara kotak dan tulisan sebesar 14 piksel
   },
-  // Gaya tulisan yang sedang diketik dalam komponen InputText
+  // Gaya murni untuk teks yang diketik di dalam input
   text: {
-    // Menihilkan default padding bawaan Input
-    padding: 0,
-    // Text output berwarna hitam absolut
-    color: colors.black,
-    // Text kecil standar
-    fontSize: 14,
+    padding: 0, // Menghilangkan padding bawaan Android pada TextInput
+    color: colors.black, // Mengatur warna tulisan pengguna menjadi hitam
+    fontSize: 14, // Ukuran standar untuk teks input sebesar 14
   },
 });
